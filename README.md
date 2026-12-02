@@ -1,9 +1,11 @@
 # Sea Ice Analysis by Hemisphere
 Author: Lily Bechina - lfb107@miami.edu
 
-# Final Report 
+## Final Report 
 
-[Read the final report (PDF)](final_report.pdf)
+[Read the final report](final_report.pdf)
+
+## Overview
 
 This project uses world sea ice extent data from the National Snow and Ice Data 
 Center. Data is used to visualize sea ice in the peak melt months of each 
