@@ -1,6 +1,10 @@
 # Sea Ice Analysis by Hemisphere
 Author: Lily Bechina - lfb107@miami.edu
 
+# Final Report 
+
+[Read the final report (PDF)](final_report.pdf)
+
 This project uses world sea ice extent data from the National Snow and Ice Data 
 Center. Data is used to visualize sea ice in the peak melt months of each 
 respective hemisphere* from 1979 - 2025 to show sea ice loss over time. Peak
@@ -11,13 +15,13 @@ melt months were chosen rather than the whole year for visualization purposes.
 
 ## Data Sources
 
-### `data/raw/sea_ice_sept_northern.csv`
+### `data/raw/sea_ice_sept_northern_raw.csv`
 
 - **Title of the dataset:** Sea Ice / Northern Hemisphere / September
 - **Source:** https://www.ncei.noaa.gov/access/monitoring/snow-and-ice-extent/sea-ice/N/9
 - **Date of download or access, if relevant:** Oct 8, 2026
 
-### `data/raw/sea_ice_feb_southern.csv`
+### `data/raw/sea_ice_feb_southern_raw.csv`
 
 - **Title of the dataset:** Sea Ice / Southern Hemisphere / February
 - **Source:** https://www.ncei.noaa.gov/access/monitoring/snow-and-ice-extent/sea-ice/S/2
