@@ -1,0 +1,332 @@
+---
+title: "Sea Ice Loss by Hemisphere (1979 - 2025)"
+subtitle: "EVR 628 - Introduction to Data Management and Visualization for Environmental Scientists"
+author: "Lily Bechina"
+institute: "UM Rosenstiel" 
+format: 
+  pdf: 
+    documentclass: article
+    geometry: margin=1in
+echo: false
+warning: false
+message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+library(janitor)
+
+sea_ice_sept_northern_raw <- read_csv(file = "data/raw/sea_ice_sept_northern_raw.csv",
+                          skip = 4)
+
+sea_ice_feb_southern_raw <- read_csv(file = "data/raw/sea_ice_feb_southern_raw.csv",
+                          skip = 4)
+
+sea_ice_sept_northern <- sea_ice_sept_northern_raw |> 
+  mutate(hemisphere = "northern") |>
+  rename(year = Date) |>
+  rename(extent = Value) |> 
+  clean_names() 
+
+sea_ice_feb_southern <- sea_ice_feb_southern_raw |>
+  mutate(hemisphere = "southern") |> 
+  filter(Date != 2026) |>    
+  rename(year = Date) |>
+  rename(extent = Value) |> 
+  clean_names() 
+
+sea_ice_by_hem <- bind_rows(sea_ice_sept_northern, sea_ice_feb_southern) |> 
+                  relocate(year, hemisphere) 
+
+sea_ice_total_world <- sea_ice_by_hem |> 
+  group_by(year) |> 
+  summarise(extent = sum(extent))
+
+north_max <- sea_ice_sept_northern$year[sea_ice_sept_northern$extent == max(sea_ice_sept_northern$extent)]
+north_min <- sea_ice_sept_northern$year[sea_ice_sept_northern$extent == min(sea_ice_sept_northern$extent)]
+
+south_max <- sea_ice_feb_southern$year[sea_ice_feb_southern$extent == max(sea_ice_feb_southern$extent)]
+south_min <- sea_ice_feb_southern$year[sea_ice_feb_southern$extent == min(sea_ice_feb_southern$extent)]
+
+```
+
+# Introduction
+Sea ice is one of the most important actors for regulating global temperatures (Science On a Sphere, n.d.). Because sea ice is white, it reflects sunlight (solar radiation) and sends it back upwards. When sea ice melts, it reveals dark ocean water underneath which absorbs that radiation instead of reflecting it, causing our globe to warm. Under a warming climate, this cycle repeats itself in what we call a feedback loop. Feedback loops are difficult to stop, and along with other loops and warming mechanisms, can drive the globe towards uninhabitable temperatures. 
+
+In the past ~50 years, satellite observations report that the globe has lost more than two million square kilometers of its sea ice (NASA Science, 2026). It is important to study this loss because it helps scientists measure how quickly the ice is melting and the feedback loop is occurring. This helps drive future predictions and generate ways to stop global warming before it is too late. 
+
+# Objectives
+
+The objective of this report is to investigate sea ice loss (in each respective hemisphere's peak melt month^[northern hemisphere (NH) peak melt month - September; southern hemisphere (SH) peak melt month - February ]) from 1979 - 2025 in the Northern Hemisphere (NH) and Southern Hemisphere (SH). This report asks:
+
+- For each hemisphere, in what year was the record-high and record-low extent of sea ice reached, and what was that extent?
+- Which hemisphere experienced a greater loss of sea ice between its record-high and record-low years?
+- In what areas is ice stable?
+
+These questions are answered through exploratory data visualization.
+
+# Data sources
+
+The data in this report come from the National Snow and Ice Data Center (NSIDC). The extent data set for the NH, `sea_ice_sept_northern_raw`, contains `r ncol(sea_ice_sept_northern_raw)` variables: the year  (`Date`), sea ice extent (`Value`), and the deviation that the extent is from normal (`Anomaly`). There are `r nrow(sea_ice_sept_northern_raw)` rows, one for each year from 1979 - 2025. The extent data set for the SH, `sea_ice_feb_southern_raw`, contains the same variables, but with one extra row for 2026. Extent comes in units of million square kilometers.
+
+The spatial data also comes from NSIDC. There are four spatial data sets used in this report: `northern_max_data`, `northern_min_data`, `southern_max_data`, and `southern_min_data`. Each data set represents the year in which the maximum or minimum extent was reached for the respective hemisphere. These years are, in the same order as above, `r north_max`, `r north_min`, `r south_max`, and `r south_min`. This data is in a raster format, which uses pixels to spatially represent the data. 
+
+# Data processing 
+
+The raw extent data contained 4 rows of metadata before the column headers began. When I first imported the data into my R script using `read_csv`, I skipped those 4 rows so they were absent from the imported data set. A column called `hemisphere` was also added to both data sets which reflected their respective hemisphere. This was done because the data sets would later be merged into one. `Date` and `Value` were renamed to `year` and `extent`, respectively. All column names were cleaned to be lowercase. 
+
+Since the `sea_ice_feb_southern` data set includes 2026, and the `sea_ice_sept_northern` data set does not, I filtered out the 2026 row from the `sea_ice_feb_southern` data set.
+
+The next step in the data processing was to generate tables that would be used for visualization. First, I stacked the two data sets on top of each other to make a table called `sea_ice_by_hem`, which contains `r nrow(sea_ice_by_hem)` different sea ice extent values. Next, another table was created called `sea_ice_total_world` which only has `r ncol(sea_ice_total_world)` columns: `year` and `extent`. `extent` was created by summing the extent values for the two hemispheres for each year. 
+
+Next in the data processing was to find the years in each hemisphere in which the minimum and maximum extents occurred. The code iterates through each value in the extent column in `sea_ice_sept_northern` and when it finds the max value, it find the corresponding year and returns it back to me. This is done for minimum values and the SH as well.
+
+The raw spatial data, made of pixels, contained 5 different values that could be assigned to a pixel to represent it. Each pixel was either a 1 (sea ice), 0 (ocean), 253 (coast line), 254 (land), or 255 (missing data). For this report, it was only necessary to know whether a pixel was sea ice or not sea ice. So, all values other than 1 were turned to 0, and then discarded.
+
+For the base map of the spatial data, I added country outlines from the package `rnaturalearth`. I cropped this twice to only show my study areas, and configured each with the coordinate system that matches the satellite data: EPSG:3411 for the Northern Hemisphere and EPSG:3412 for the Southern Hemisphere.
+
+# Main findings 
+
+The record-high and record-low years for each hemisphere, and their extents, are shown in @tbl-extremes. The NH reached its record-high in `r north_max` and its record-low in `r north_min`. The SH reached its record-high in `r south_max` and its record-low in `r south_min`. Overall, the NH has a greater extent of sea ice in its peak melt month. 
+
+| Hemisphere | Extreme |     Year      |        Extent (million km^2^)         |
+|:----------:|:-------:|:-------------:|:-------------------------------------:|
+|  Northern  | Maximum | `r north_max` | `r max(sea_ice_sept_northern$extent)` |
+|  Northern  | Minimum | `r north_min` | `r min(sea_ice_sept_northern$extent)` |
+|  Southern  | Maximum | `r south_max` | `r max(sea_ice_feb_southern$extent)`  |
+|  Southern  | Minimum | `r south_min` | `r min(sea_ice_feb_southern$extent)`  |
+
+: Years and values of the minimum and maximum sea ice extent in each hemisphere. {#tbl-extremes}
+
+Between its record-high and record-low years, the NH lost `r max(sea_ice_sept_northern$extent) - min(sea_ice_sept_northern$extent)` million km^2^ of sea ice. Comparatively, the SH lost `r max(sea_ice_feb_southern$extent) - min(sea_ice_feb_southern$extent)` million km^2^ of sea ice, which is `r round(((max(sea_ice_feb_southern$extent) - min(sea_ice_feb_southern$extent))) / (max(sea_ice_sept_northern$extent) - min(sea_ice_sept_northern$extent)) * 100)`% of the NH's loss, as shown in @fig-extent-by-hem.
+
+```{r}
+#| label: fig-extent-by-hem
+#| fig-cap: "**Sea Ice Extent by Hemisphere, 1979 to 2025.** The x-axis shows year and the y-axis shows sea ice extent. Lines show yearly extent during each hemisphere's peak melt month (NH - September, SH - February). Points mark the record-high and record-low years for each hemisphere. Hemispheres are indicated by colors."
+#| fig-width: 6
+#| fig-height: 4
+#| fig-pos: "H"
+
+library(tidyverse)                      
+
+extremes <- data.frame(year = c(north_max, north_min, south_max, south_min),
+                       extent = c(max(sea_ice_sept_northern$extent),
+                                  min(sea_ice_sept_northern$extent),
+                                  max(sea_ice_feb_southern$extent),
+                                  min(sea_ice_feb_southern$extent)),
+                       hemisphere = c("northern", "northern", "southern", "southern"))
+
+ggplot(data = sea_ice_by_hem,
+       mapping = aes(x = year, y = extent, color = hemisphere)) +
+       geom_line() +
+       geom_smooth() +
+       geom_point(data = extremes, 
+                  aes(color = hemisphere), 
+                  size = 2) +
+       labs(x = "Year",
+            y = "Sea Ice Extent (million km²)",
+            color = "Hemisphere") +
+       theme_bw() 
+
+```
+
+Looking at @fig-north-change, the ice seems to shrink from all directions inward, suggesting that the very center of the North Pole has the most stable ice. There are some interesting sections surrounded by land where small amounts of ice remain, and these seem to be stable, too (most likely because of the land surrounding them). 
+
+```{r}
+#| label: fig-north-change
+#| fig-cap: "**Northern Hemisphere sea ice extent in the record-high and record-low years.** Blue shows sea ice extent in September, the NH peak melt month, in 1980 (left, maximum), and 2012 (right, minimum). Gray shows land. The x-axis shows longitude (°) and the y-axis shows latitude (°). These maps are centered on the North Pole, so the north arrow points toward the center of the map."
+#| fig-width: 15
+#| fig-height: 7
+#| fig-pos: "H"
+
+library(tidyverse)                      
+library(sf)                             
+library(terra)                          
+library(tidyterra)                      
+library(rnaturalearth)                  
+library(ggspatial)  
+library(cowplot)
+
+sf_use_s2(F) 
+
+northern_max_data <- rast("data/raw/N_198009_extent_v4.0.tif")  
+northern_min_data <- rast("data/raw/N_201209_extent_v4.0.tif")
+
+north_coast <- ne_countries() |>                               
+  st_crop(ymin = 49.1, ymax = 90, xmin = -180, xmax = 180) |>  
+  st_transform("EPSG:3411")
+  
+northern_max_2 <- 1 * (northern_max_data == 1) |> 
+  filter(N_198009_extent_v4.0 > 0) 
+
+northern_min_2 <- 1 * (northern_min_data == 1) |> 
+  filter(N_201209_extent_v4.0 > 0) 
+
+northern_max <- ggplot() +
+  geom_spatraster(data = northern_max_2) +         
+  geom_sf(data = north_coast,                      
+          fill = "gray",
+          color = "black",
+          linewidth = 0.3) +
+  scale_fill_gradient(low = "blue",                
+                      high = "blue",
+                      na.value = "transparent", 
+                      labels = NULL) + 
+  scale_x_continuous(expand = c(0.1, 0)) +         
+  scale_y_continuous(expand = c(0, 0)) +
+  theme_bw(base_size = 18) +
+  theme(legend.key.width = unit(1, "cm"),           
+        legend.key.height = unit(0.25, "cm"),
+        plot.title = element_text(size = 14)) +
+  annotation_north_arrow(location = "tr", which_north = "true") +    
+  annotation_scale(location = "bl", 
+                   text_cex = 1.2) +
+  labs(fill = "Ice Extent",
+       x = "Longitude (°)",
+       y = "Latitude (°)",
+       title = 1980)
+
+northern_min <- ggplot() +
+  geom_spatraster(data = northern_min_2) +
+  geom_sf(data = north_coast, 
+          fill = "gray",
+          color = "black",
+          linewidth = 0.3) +
+  scale_fill_gradient(low = "blue",                 
+                      high = "blue",
+                      na.value = "transparent", 
+                      labels = NULL) +
+  scale_x_continuous(expand = c(0.1, 0)) +         
+  scale_y_continuous(expand = c(0, 0)) +
+  theme_bw(base_size = 18) +
+  theme(legend.key.width = unit(1, "cm"),           
+        legend.key.height = unit(0.25, "cm"),
+        plot.title = element_text(size = 14)) +
+  annotation_north_arrow(location = "tr", which_north = "true") +    
+  annotation_scale(location = "bl", 
+                   text_cex = 1.2) +
+  labs(fill = "Ice Extent",
+       x = "Longitude (°)",
+       y = "Latitude (°)", 
+       title = 2012)
+
+# I needed to find a way to have only one legend, put it to the right of both maps, and make it not take up so much space. After some trial, error, and googling, I was able to make the legend its own figure, remove the legends from the maps, and put them all together with cowplot
+
+legend <- get_legend(northern_max + theme(legend.position = "right"))
+
+northern_max_nl <- northern_max + theme(legend.position = "none")
+northern_min_nl <- northern_min + theme(legend.position = "none")
+
+plot_grid(northern_max_nl, northern_min_nl, legend, 
+          ncol = 3, 
+          rel_widths = c(1, 1, 0.2))
+
+```
+
+Looking at @fig-south-change, the ice seems to shrink fairly uniformly in all areas. The most stable section of ice appears to be in the top left, where there is a large mass of ice. There is some ice present at locations on the 2023 map and not on the 2008 map. This may reflect year-to-year variability.
+
+```{r}
+#| label: fig-south-change
+#| fig-cap: "**Southern Hemisphere sea ice extent in the record-high and record-low years.** Blue shows sea ice extent in February, the SH peak melt month, in 2008 (left, maximum), and 2023 (right, minimum). Gray shows land. The x-axis shows longitude (°) and the y-axis shows latitude (°). These maps are centered on the South Pole, so the north arrow points away from the center of the map, towards the geographic North Pole."
+#| fig-width: 15
+#| fig-height: 7
+#| fig-pos: "H"
+
+library(tidyverse)                      
+library(sf)                             
+library(terra)                          
+library(tidyterra)                      
+library(rnaturalearth)                  
+library(ggspatial)  
+library(cowplot)
+
+sf_use_s2(F) 
+
+southern_max_data <- rast("data/raw/S_200802_extent_v4.0.tif")
+southern_min_data <- rast("data/raw/S_202302_extent_v4.0.tif")
+
+south_coast <- ne_countries() |> 
+  st_crop(ymin = -90, ymax = -50, xmin = -180, xmax = 180) |> 
+  st_transform("EPSG:3412")
+
+southern_max_2 <- 1 * (southern_max_data == 1) |> 
+  filter(S_200802_extent_v4.0 > 0) 
+
+southern_min_2 <- 1 * (southern_min_data == 1) |> 
+  filter(S_202302_extent_v4.0 > 0) 
+
+southern_max <- ggplot() +
+  geom_spatraster(data = southern_max_2) +
+  geom_sf(data = south_coast, 
+          fill = "gray",
+          color = "black",
+          linewidth = 0.3) +
+  scale_fill_gradient(low = "blue",                 
+                      high = "blue",
+                      na.value = "transparent", 
+                      labels = NULL) +              
+  scale_x_continuous(expand = c(0, 0)) +            
+  scale_y_continuous(expand = c(0, 0)) +
+  theme_bw(base_size = 18) +
+  theme(legend.key.width = unit(1, "cm"),           
+        legend.key.height = unit(0.25, "cm"),
+        plot.title = element_text(size = 14)) +
+  annotation_scale(location = "bl", 
+                   text_cex = 1.2) +
+  annotation_north_arrow(location = "tr", which_north = "true") +    
+  labs(fill = "Ice Extent",
+       x = "Longitude (°)",
+       y = "Latitude (°)", 
+       title = "2008")
+
+southern_min <- ggplot() +
+  geom_spatraster(data = southern_min_2) +
+  geom_sf(data = south_coast, 
+          fill = "gray",
+          color = "black",
+          linewidth = 0.3) +
+  scale_fill_gradient(low = "blue",                 
+                      high = "blue",
+                      na.value = "transparent", 
+                      labels = NULL) +              
+  scale_x_continuous(expand = c(0, 0)) +           
+  scale_y_continuous(expand = c(0, 0)) +
+  theme_bw(base_size = 18) +
+  theme(legend.key.width = unit(1, "cm"),           
+        legend.key.height = unit(0.25, "cm"),
+        plot.title = element_text(size = 14)) +
+  annotation_north_arrow(location = "tr", which_north = "true") +   
+  annotation_scale(location = "bl", 
+                   text_cex = 1.2) +
+  labs(fill = "Ice Extent",
+       x = "Longitude (°)",
+       y = "Latitude (°)", 
+       title = "2023")
+
+legend <- get_legend(southern_max + theme(legend.position = "right"))
+
+southern_max_nl <- southern_max + theme(legend.position = "none")
+southern_min_nl <- southern_min + theme(legend.position = "none")
+
+plot_grid(southern_max_nl, southern_min_nl, legend, 
+          ncol = 3, 
+          rel_widths = c(1, 1, 0.2))
+
+```
+
+# References 
+
+NASA Science. (2026, January 15). Arctic sea ice minimum extent. National Aeronautics and Space Administration. https://science.nasa.gov/earth/explore/earth-indicators/arctic-sea-ice-minimum-extent/
+
+Science On a Sphere. (n.d.). The faster sea ice melts, the faster sea ice melts! National Oceanic and Atmospheric Administration. Retrieved December 2, 2026, from https://sos.noaa.gov/education/phenomenon-based-learning/the-faster-sea-ice-melts/
+
+
+
+
+
+
+
+
