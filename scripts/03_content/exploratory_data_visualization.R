@@ -18,15 +18,15 @@ sea_ice_total_world <- read_rds(file = "data/processed/sea_ice_total_world.rds")
 
 # Build data frame to use for plot 2
 extremes <- data.frame(year = c(1980, 2012, 2008, 2023),
-                       value = c(7.67, 3.57, 3.89, 1.98),
-                       hemisphere = c("Northern", "Northern", "Southern", "Southern"))
+                       extent = c(7.67, 3.57, 3.89, 1.98),
+                       hemisphere = c("northern", "northern", "southern", "southern"))
 
 # VISUALIZE ####################################################################
 
 ## Make plots ------------------------------------------------------------------
 # Plot 1 - Global extent over time with smooth line (of peak melt months)
 global_ice_extent <- ggplot(data = sea_ice_total_world, 
-       mapping = aes(x = year, y = value)) +
+       mapping = aes(x = year, y = extent)) +
        geom_point(alpha = 0.2, color = "blue") +
        geom_smooth(se = F) +                            # remove confidence band
        labs(x = "Year",
@@ -38,7 +38,7 @@ global_ice_extent <- ggplot(data = sea_ice_total_world,
 
 # Plot 2 - Northern vs. southern extent over time on same plot with smooth line
 hem_ice_extent <- ggplot(data = sea_ice_by_hem,
-       mapping = aes(x = year, y = value, color = hemisphere)) +
+       mapping = aes(x = year, y = extent, color = hemisphere)) +
        geom_line() +
        geom_smooth() +
        geom_point(data = extremes, 
@@ -54,7 +54,7 @@ hem_ice_extent <- ggplot(data = sea_ice_by_hem,
 
 # Plot 3 - Histogram to show the distribution of extent values among hemispheres
 hem_extent_dist <- ggplot(data = sea_ice_by_hem,
-       mapping = aes(x = value, fill = hemisphere)) +
+       mapping = aes(x = extent, fill = hemisphere)) +
        geom_histogram() +
        labs(x = "Sea Ice Extent (million km²)",
             y = "Count (yr)", 
