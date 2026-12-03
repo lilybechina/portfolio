@@ -18,13 +18,29 @@ message: false
 
 library(tidyverse)
 library(janitor)
+library(sf)                             
+library(terra)                          
+library(tidyterra)                      
+library(rnaturalearth)                  
+library(ggspatial)  
+library(cowplot)
 
-sea_ice_sept_northern_raw <- read_csv(file = "data/raw/sea_ice_sept_northern_raw.csv",
-                          skip = 4)
+# Turn off sf geometries
+sf_use_s2(F) 
 
-sea_ice_feb_southern_raw <- read_csv(file = "data/raw/sea_ice_feb_southern_raw.csv",
-                          skip = 4)
+# Load data
+## Extent data (csv)
+sea_ice_sept_northern_raw <- read_csv(file = "data/raw/sea_ice_sept_northern_raw.csv", skip = 4)
+sea_ice_feb_southern_raw <- read_csv(file = "data/raw/sea_ice_feb_southern_raw.csv", skip = 4)
 
+## Spatial data (raster)
+northern_max_data <- rast("data/raw/N_198009_extent_v4.0.tif")  
+northern_min_data <- rast("data/raw/N_201209_extent_v4.0.tif")
+
+southern_max_data <- rast("data/raw/S_200802_extent_v4.0.tif")
+southern_min_data <- rast("data/raw/S_202302_extent_v4.0.tif")
+
+# Add columns to delineate northern vs. southern hemisphere
 sea_ice_sept_northern <- sea_ice_sept_northern_raw |> 
   mutate(hemisphere = "northern") |>
   rename(year = Date) |>
@@ -38,18 +54,33 @@ sea_ice_feb_southern <- sea_ice_feb_southern_raw |>
   rename(extent = Value) |> 
   clean_names() 
 
+# Combine northern and southern hemisphere data into one table 
 sea_ice_by_hem <- bind_rows(sea_ice_sept_northern, sea_ice_feb_southern) |> 
                   relocate(year, hemisphere) 
 
+# Make a new table with a column showing total global sea ice in each year
 sea_ice_total_world <- sea_ice_by_hem |> 
   group_by(year) |> 
   summarise(extent = sum(extent))
 
+# Summary stats for inline code
+## Find which year has the max and min extent in each hemisphere
 north_max <- sea_ice_sept_northern$year[sea_ice_sept_northern$extent == max(sea_ice_sept_northern$extent)]
 north_min <- sea_ice_sept_northern$year[sea_ice_sept_northern$extent == min(sea_ice_sept_northern$extent)]
 
 south_max <- sea_ice_feb_southern$year[sea_ice_feb_southern$extent == max(sea_ice_feb_southern$extent)]
 south_min <- sea_ice_feb_southern$year[sea_ice_feb_southern$extent == min(sea_ice_feb_southern$extent)]
+
+## Find max and min extents within the years found above
+north_max_ext <- max(sea_ice_sept_northern$extent)
+north_min_ext <- min(sea_ice_sept_northern$extent)
+south_max_ext <- max(sea_ice_feb_southern$extent)
+south_min_ext <- min(sea_ice_feb_southern$extent)
+
+# NH and SH sea ice loss from max to min extent
+north_loss <- max(sea_ice_sept_northern$extent) - min(sea_ice_sept_northern$extent)
+south_loss <- max(sea_ice_feb_southern$extent) - min(sea_ice_feb_southern$extent)
+south_percent_of_north <- round(((max(sea_ice_feb_southern$extent) - min(sea_ice_feb_southern$extent))) / (max(sea_ice_sept_northern$extent) - min(sea_ice_sept_northern$extent)) * 100)
 
 ```
 
@@ -82,11 +113,11 @@ Since the `sea_ice_feb_southern` data set includes 2026, and the `sea_ice_sept_n
 
 The next step in the data processing was to generate tables that would be used for visualization. First, I stacked the two data sets on top of each other to make a table called `sea_ice_by_hem`, which contains `r nrow(sea_ice_by_hem)` different sea ice extent values. Next, another table was created called `sea_ice_total_world` which only has `r ncol(sea_ice_total_world)` columns: `year` and `extent`. `extent` was created by summing the extent values for the two hemispheres for each year. 
 
-Next in the data processing was to find the years in each hemisphere in which the minimum and maximum extents occurred. The code iterates through each value in the extent column in `sea_ice_sept_northern` and when it finds the max value, it find the corresponding year and returns it back to me. This is done for minimum values and the SH as well.
+Next in the data processing was to find the years in each hemisphere in which the minimum and maximum extents occurred. The code iterates through each value in the extent column in `sea_ice_sept_northern` and when it finds the max value, it finds the corresponding year and returns it back to me. This is done for minimum values and the SH as well.
 
 The raw spatial data, made of pixels, contained 5 different values that could be assigned to a pixel to represent it. Each pixel was either a 1 (sea ice), 0 (ocean), 253 (coast line), 254 (land), or 255 (missing data). For this report, it was only necessary to know whether a pixel was sea ice or not sea ice. So, all values other than 1 were turned to 0, and then discarded.
 
-For the base map of the spatial data, I added country outlines from the package `rnaturalearth`. I cropped this twice to only show my study areas, and configured each with the coordinate system that matches the satellite data: EPSG:3411 for the Northern Hemisphere and EPSG:3412 for the Southern Hemisphere.
+For the base map of the spatial data, I added country outlines from the package `rnaturalearth`. I cropped this twice to only show my study areas (north of 49.1°N and south of 50°S, for ideal visualization), and configured each with the coordinate system that matches the satellite data: EPSG:3411 for the Northern Hemisphere and EPSG:3412 for the Southern Hemisphere.
 
 # Main findings 
 
@@ -94,14 +125,14 @@ The record-high and record-low years for each hemisphere, and their extents, are
 
 | Hemisphere | Extreme |     Year      |        Extent (million km^2^)         |
 |:----------:|:-------:|:-------------:|:-------------------------------------:|
-|  Northern  | Maximum | `r north_max` | `r max(sea_ice_sept_northern$extent)` |
-|  Northern  | Minimum | `r north_min` | `r min(sea_ice_sept_northern$extent)` |
-|  Southern  | Maximum | `r south_max` | `r max(sea_ice_feb_southern$extent)`  |
-|  Southern  | Minimum | `r south_min` | `r min(sea_ice_feb_southern$extent)`  |
+|  Northern  | Maximum | `r north_max` |          `r north_max_ext`            |
+|  Northern  | Minimum | `r north_min` |          `r north_min_ext`            |
+|  Southern  | Maximum | `r south_max` |          `r south_max_ext`            |
+|  Southern  | Minimum | `r south_min` |          `r south_min_ext`            |
 
 : Years and values of the minimum and maximum sea ice extent in each hemisphere. {#tbl-extremes}
 
-Between its record-high and record-low years, the NH lost `r max(sea_ice_sept_northern$extent) - min(sea_ice_sept_northern$extent)` million km^2^ of sea ice. Comparatively, the SH lost `r max(sea_ice_feb_southern$extent) - min(sea_ice_feb_southern$extent)` million km^2^ of sea ice, which is `r round(((max(sea_ice_feb_southern$extent) - min(sea_ice_feb_southern$extent))) / (max(sea_ice_sept_northern$extent) - min(sea_ice_sept_northern$extent)) * 100)`% of the NH's loss, as shown in @fig-extent-by-hem.
+Between its record-high and record-low years, the NH lost `r north_loss` million km^2^ of sea ice. Comparatively, the SH lost `r south_loss` million km^2^ of sea ice, which is `r south_percent_of_north`% of the NH's loss. These losses are reflected in @fig-extent-by-hem.
 
 ```{r}
 #| label: fig-extent-by-hem
@@ -109,8 +140,6 @@ Between its record-high and record-low years, the NH lost `r max(sea_ice_sept_no
 #| fig-width: 6
 #| fig-height: 4
 #| fig-pos: "H"
-
-library(tidyverse)                      
 
 extremes <- data.frame(year = c(north_max, north_min, south_max, south_min),
                        extent = c(max(sea_ice_sept_northern$extent),
@@ -141,19 +170,6 @@ Looking at @fig-north-change, the ice seems to shrink from all directions inward
 #| fig-width: 15
 #| fig-height: 7
 #| fig-pos: "H"
-
-library(tidyverse)                      
-library(sf)                             
-library(terra)                          
-library(tidyterra)                      
-library(rnaturalearth)                  
-library(ggspatial)  
-library(cowplot)
-
-sf_use_s2(F) 
-
-northern_max_data <- rast("data/raw/N_198009_extent_v4.0.tif")  
-northern_min_data <- rast("data/raw/N_201209_extent_v4.0.tif")
 
 north_coast <- ne_countries() |>                               
   st_crop(ymin = 49.1, ymax = 90, xmin = -180, xmax = 180) |>  
@@ -234,19 +250,6 @@ Looking at @fig-south-change, the ice seems to shrink fairly uniformly in all ar
 #| fig-width: 15
 #| fig-height: 7
 #| fig-pos: "H"
-
-library(tidyverse)                      
-library(sf)                             
-library(terra)                          
-library(tidyterra)                      
-library(rnaturalearth)                  
-library(ggspatial)  
-library(cowplot)
-
-sf_use_s2(F) 
-
-southern_max_data <- rast("data/raw/S_200802_extent_v4.0.tif")
-southern_min_data <- rast("data/raw/S_202302_extent_v4.0.tif")
 
 south_coast <- ne_countries() |> 
   st_crop(ymin = -90, ymax = -50, xmin = -180, xmax = 180) |> 
