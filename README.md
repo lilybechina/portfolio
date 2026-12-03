@@ -3,7 +3,7 @@ Author: Lily Bechina - lfb107@miami.edu
 
 ## Final Report 
 
-[Read the final report](final_report.pdf)
+[Read my final report](final_report.pdf)
 
 ## Overview
 
